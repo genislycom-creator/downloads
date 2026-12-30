@@ -1,0 +1,27 @@
+name: Publish verified Axis 3.8 preview
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/publish-axis38.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'genislycom-creator/downloads'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Publish exact Windows-tested file
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          gh run download 52715948752 -n Axis-3.8
+          echo 'C3DE752FC8A452CAA07E321AC8089504BE309A8FB46F414A7104ECF0B6CB3884  Axis-3.8.exe' | sha256sum --check
+          sha256sum Axis-3.8.exe > Axis-3.8.sha256
+          gh release create axis-3.8 Axis-3.8.exe Axis-3.8.sha256 --target 4cb8cd6780e6b67984a10ee6e8b1793779264f3d --title 'Axis 3.8 Windows Preview' --prerelease --notes 'Genisly Axis public preview for 64-bit Windows. Requires a local fixed data drive E: through Z:. Installs separately from existing previews. Open Axis through genisly.com or run Setup again. No merchant demo or checkout components. Unsigned preview. SHA-256 C3DE752FC8A452CAA07E321AC8089504BE309A8FB46F414A7104ECF0B6CB3884'
+          mkdir verify
+          gh release download axis-3.8 -p Axis-3.8.exe -D verify
+          cmp Axis-3.8.exe verify/Axis-3.8.exe
