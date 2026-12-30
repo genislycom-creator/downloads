@@ -1,0 +1,26 @@
+name: Axis Windows verification
+on:
+  push:
+    branches: [main]
+    paths: ['axis38/**']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build and test installer
+        shell: powershell
+        run: |
+          cd axis38
+          ./verify.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Axis-3.8
+          path: axis38/Axis-3.8.exe
+          if-no-files-found: error
