@@ -13,7 +13,7 @@ $base=New-Item -ItemType Directory -Path "$env:RUNNER_TEMP\Axis data"
 subst $drive $base.FullName
 if($LASTEXITCODE){throw 'Drive mapping failed'}
 $path="$drive\Genisly\Launcher\Axis-3.8-Public"
-[void](New-Item -ItemType Directory -Path $path -Force)
+if(Test-Path $path){throw 'Expected a clean volume'}
 $copy="$env:RUNNER_TEMP\New Install\Genisly Axis (2).exe"
 [void](New-Item -Type Directory (Split-Path $copy))
 Copy-Item Axis-3.8.exe $copy
@@ -23,6 +23,15 @@ function RunSetup {
  if($p.ExitCode){Get-Content "$env:RUNNER_TEMP\setup-error.log";throw "Setup exit $($p.ExitCode)"}
 }
 RunSetup
+$limit=(Get-Date).AddSeconds(65)
+do {
+ Start-Sleep -Milliseconds 700
+ $record=Get-ChildItem "$drive\Genisly\Launcher\ReleaseCenter\Diagnostics\job-*.ini" -ErrorAction SilentlyContinue | Select-Object -First 1
+} until ($record -or (Get-Date) -gt $limit)
+if(!$record){throw 'Startup worker did not finish'}
+$report=Get-Content $record.FullName -Raw
+Write-Host $report
+if($report -match 'message=Error' -or !(Test-Path "$drive\Genisly\Launcher\ReleaseCenter\dashboard-public.ini")){throw 'Dashboard did not initialize'}
 RunSetup
 $app=@(Get-Process Axis)
 if($app.Count -ne 1 -or !$app[0].Responding -or $app[0].MainWindowTitle -notlike 'Axis 3.8*'){throw 'Missing or duplicate windows'}
