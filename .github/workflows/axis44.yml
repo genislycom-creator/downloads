@@ -1,0 +1,48 @@
+name: Axis 4.4 Windows verification and preview release
+on:
+  push:
+    branches: [main]
+    paths: ['Updates/Axis-4.4/**', '.github/workflows/axis44.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify exact Axis 4.4 on Windows
+        shell: powershell
+        run: ./Updates/Axis-4.4/verify.ps1
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Axis-4.4
+          path: |
+            Updates/Axis-4.4/Axis-4.4.cmd
+            Updates/Axis-4.4/Axis-4.4.sha256
+          if-no-files-found: error
+  publish:
+    if: github.repository == 'genislycom-creator/downloads' && github.ref == 'refs/heads/main'
+    needs: windows
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: Axis-4.4
+      - name: Publish verified Windows preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -eu
+          sha256sum -c Axis-4.4.sha256
+          gh release create axis-4.4 Axis-4.4.cmd Axis-4.4.sha256 --target "${GITHUB_SHA}" --title 'Axis 4.4 Windows Preview' --prerelease --notes 'Unsigned self-contained Windows x64 one-click preview. Requires a writable local data drive E: through Z:. No private merchant components. Includes verified offline BATTLES Classic preview. Desktop downloads require a valid signed release catalog; Android testing is provided through Google Play. SHA-256 8dd2077d9c09e2e8a8988f4d50008842d23e97d6eea4e1ba8c9e7004afe1f347.'
+          mkdir verify
+          gh release download axis-4.4 -p Axis-4.4.cmd -D verify
+          cmp Axis-4.4.cmd verify/Axis-4.4.cmd
